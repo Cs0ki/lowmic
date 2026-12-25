@@ -26,6 +26,10 @@ deps:
 	@if [ ! -x "bin/yt-dlp" ]; then \
 		mkdir -p bin && curl -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o bin/yt-dlp && chmod +x bin/yt-dlp; \
 	fi
+	@if [ ! -x "bin/deno" ]; then \
+		mkdir -p bin && curl -fL https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip -o /tmp/deno.zip \
+		&& python3 -m zipfile -e /tmp/deno.zip bin && chmod +x bin/deno && rm -f /tmp/deno.zip; \
+	fi
 
 build:
 	go build -o lowmic ./cmd/lowmic

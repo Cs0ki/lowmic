@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <fstream>
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -79,6 +80,36 @@ void unblock_fifo_reader(const std::string &fifo_path) {
     if (fifo_path.empty()) return;
     int wfd = open(fifo_path.c_str(), O_WRONLY | O_NONBLOCK);
     if (wfd >= 0) close(wfd);
+}
+
+std::string read_last_error_line(const std::string &log_path) {
+    std::ifstream f(log_path);
+    if (!f) return "";
+    std::string line, best, last;
+    while (std::getline(f, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        if (line.empty()) continue;
+        last = line;
+        if (line.find("ERROR") != std::string::npos || line.find("Error") != std::string::npos
+            || line.find("Failed") != std::string::npos || line.find("failed") != std::string::npos
+            || line.find("ytdl_hook") != std::string::npos) {
+            best = line;
+        }
+    }
+    return !best.empty() ? best : last;
+}
+
+bool starts_with_ci(const std::string &s, const char *prefix) {
+    size_t n = std::strlen(prefix);
+    if (s.size() < n) return false;
+    for (size_t i = 0; i < n; i++) {
+        char a = s[i];
+        char b = prefix[i];
+        if (a >= 'A' && a <= 'Z') a = static_cast<char>(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = static_cast<char>(b - 'A' + 'a');
+        if (a != b) return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -180,7 +211,6 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
     set_live_options(opts.send_to_mic, opts.monitor_local, opts.volume);
 
     std::string target = url_or_query;
-    // Trim leading/trailing whitespace
     while (!target.empty() && (target.front() == ' ' || target.front() == '\t' || target.front() == '\r' || target.front() == '\n')) {
         target.erase(target.begin());
     }
@@ -189,7 +219,13 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
     }
     if (target.empty()) return;
 
-    // Allow plain YouTube search queries in addition to URLs and local file paths
+    // Auto-prepend https:// for schemeless YouTube links
+    if (starts_with_ci(target, "youtube.com/") || starts_with_ci(target, "www.youtube.com/")
+        || starts_with_ci(target, "m.youtube.com/") || starts_with_ci(target, "music.youtube.com/")
+        || starts_with_ci(target, "youtu.be/")) {
+        target = "https://" + target;
+    }
+
     bool is_url = target.find("://") != std::string::npos || target.rfind("ytdl://", 0) == 0;
     bool is_path = (!target.empty() && (target[0] == '/' || target[0] == '.' || target[0] == '~'));
     if (!is_url && !is_path) {
@@ -201,9 +237,11 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
     pid_t self = getpid();
     fifo_path_ = "/tmp/lowmic-mpv-" + std::to_string(self) + "-" + std::to_string(id) + ".pcm";
     ipc_path_ = "/tmp/lowmic-mpv-" + std::to_string(self) + "-" + std::to_string(id) + ".sock";
+    std::string log_path = "/tmp/lowmic-mpv-" + std::to_string(self) + ".log";
 
     unlink(fifo_path_.c_str());
     unlink(ipc_path_.c_str());
+    unlink(log_path.c_str());
     if (mkfifo(fifo_path_.c_str(), 0600) != 0) {
         std::lock_guard<std::mutex> lk(mu_);
         st_.error = "Failed to create audio FIFO for mpv";
@@ -219,9 +257,10 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
         st_.title = "Loading YouTube via mpv...";
     }
 
-    // Start FIFO reader BEFORE spawning mpv so the read end is already waiting
-    // when mpv opens the FIFO for writing.
+    // Start FIFO reader BEFORE spawning mpv so the read end is ready when mpv opens the FIFO
     audio_thread_ = std::thread(&MpvPlayer::audio_pump_loop, this);
+
+    std::string exe_dir = executable_dir();
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -236,13 +275,26 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
         return;
     }
     if (pid == 0) {
-        int devnull = open("/dev/null", O_RDWR);
+        int devnull = open("/dev/null", O_RDONLY);
         if (devnull >= 0) {
             dup2(devnull, STDIN_FILENO);
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
             close(devnull);
         }
+        int logfd = open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (logfd >= 0) {
+            dup2(logfd, STDOUT_FILENO);
+            dup2(logfd, STDERR_FILENO);
+            close(logfd);
+        }
+
+        // Prepend bundled bin/ (contains yt-dlp + deno JS runtime) to PATH
+        const char *old_path = std::getenv("PATH");
+        std::string new_path = exe_dir + "/bin:./bin";
+        if (old_path && old_path[0] != '\0') {
+            new_path += ":";
+            new_path += old_path;
+        }
+        setenv("PATH", new_path.c_str(), 1);
 
         std::vector<std::string> args = {
             "mpv",
@@ -256,12 +308,16 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
             "--audio-format=float",
             "--input-ipc-server=" + ipc_path_,
             "--ytdl=yes",
+            "--ytdl-raw-options=no-playlist=",
+            "--cache=yes",
+            "--demuxer-max-bytes=32MiB",
         };
         if (!ytdlp_path_.empty()) {
             args.push_back("--script-opts=ytdl_hook-ytdl_path=" + ytdlp_path_);
         }
         if (opts.show_video) {
-            args.push_back("--ytdl-format=bestvideo[height<=720]+bestaudio/best[height<=720]/best");
+            args.push_back("--hwdec=auto");
+            args.push_back("--ytdl-format=bestvideo[height<=720][vcodec!=av01]+bestaudio/best[height<=720]/best");
             args.push_back("--force-window=yes");
             args.push_back("--title=LowMic YouTube Player");
         } else {
@@ -284,8 +340,6 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
 }
 
 void MpvPlayer::audio_pump_loop() {
-    // Blocking O_RDONLY open waits cleanly until mpv opens the write end of the FIFO
-    // (or until stop() / ipc_poll_loop() opens & closes O_WRONLY to unblock us).
     int fd = open(fifo_path_.c_str(), O_RDONLY);
     if (fd < 0 || stop_req_.load()) {
         if (fd >= 0) close(fd);
@@ -294,7 +348,6 @@ void MpvPlayer::audio_pump_loop() {
     }
 
 #ifdef F_SETPIPE_SZ
-    // Tighten pipe buffer to ~85ms at 48kHz float mono so mpv video & audio stay in sync
     fcntl(fd, F_SETPIPE_SZ, 16384);
 #endif
 
@@ -333,7 +386,6 @@ void MpvPlayer::audio_pump_loop() {
 
         size_t frames = got / sizeof(float);
 
-        // Real-time 1x pacing (keeps mpv video + audio synced and prevents runaway reads)
         auto now = clock::now();
         if (now > next_tick + std::chrono::milliseconds(150)) {
             next_tick = now;
@@ -369,6 +421,8 @@ void MpvPlayer::audio_pump_loop() {
 }
 
 void MpvPlayer::ipc_poll_loop() {
+    std::string log_path = "/tmp/lowmic-mpv-" + std::to_string(getpid()) + ".log";
+
     while (!stop_req_.load() && running_.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(350));
         if (stop_req_.load() || !running_.load()) break;
@@ -384,7 +438,12 @@ void MpvPlayer::ipc_poll_loop() {
                 std::lock_guard<std::mutex> lk(mu_);
                 st_.running = false;
                 if (WIFEXITED(status) && WEXITSTATUS(status) != 0) {
-                    st_.error = "mpv exited (check YouTube URL or internet connection)";
+                    std::string detail = read_last_error_line(log_path);
+                    if (!detail.empty()) {
+                        st_.error = "mpv: " + detail;
+                    } else {
+                        st_.error = "mpv exited with code " + std::to_string(WEXITSTATUS(status));
+                    }
                 }
                 break;
             }
@@ -434,7 +493,6 @@ std::string MpvPlayer::ipc_command(const std::string &json_cmd) {
         ssize_t n = recv(s, buf, sizeof(buf) - 1, 0);
         if (n <= 0) break;
         acc.append(buf, static_cast<size_t>(n));
-        // Look for a complete response line containing "error" (skipping unsolicited "event" lines)
         size_t start = 0;
         while (start < acc.size()) {
             size_t nl = acc.find('\n', start);
