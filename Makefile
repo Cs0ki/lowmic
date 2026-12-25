@@ -1,4 +1,4 @@
-.PHONY: deps build gui test run run-gui apk usb install clean
+.PHONY: deps build gui test run run-gui apk usb install uninstall clean
 
 IMGUI_DIR := gui/third_party/imgui
 IMGUI_SRCS := \
@@ -60,6 +60,9 @@ usb:
 
 install: build lowmic-gui
 	./scripts/install.sh
+
+uninstall:
+	./scripts/uninstall.sh
 
 clean:
 	rm -f lowmic lowmic-gui gui/*.o
