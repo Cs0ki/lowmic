@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0D1117"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="LowMic"
+                android:textColor="#F0F6FC"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/statusBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill"
+                android:paddingLeft="12dp"
+                android:paddingTop="5dp"
+                android:paddingRight="12dp"
+                android:paddingBottom="5dp"
+                android:text="Disconnected"
+                android:textColor="#8B949E"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Background Live Banner -->
+        <TextView
+            android:id="@+id/bgBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_pill_active"
+            android:gravity="center"
+            android:padding="10dp"
+            android:text="● Running in Background — Safe to turn off screen"
+            android:textColor="#22C55E"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Battery / Screen-Off Protection Card -->
+        <LinearLayout
+            android:id="@+id/batteryCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/txtBatteryStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:text="Allow Unrestricted Battery so mic stays live with screen off"
+                android:textColor="#F59E0B"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnBatteryFix"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_pill_active"
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp"
+                android:text="Allow"
+                android:textAllCaps="false"
+                android:textColor="#22C55E"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Transport Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnWifi"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill_active"
+                    android:text="Wi-Fi (UDP)"
+                    android:textAllCaps="false"
+                    android:textColor="#22C55E"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnUsb"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill"
+                    android:text="USB (Wired)"
+                    android:textAllCaps="false"
+                    android:textColor="#8B949E"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/wifiSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/ipInput"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_pill"
+                        android:hint="Linux PC IP (e.g. 192.168.1.42)"
+                        android:inputType="textUri"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:singleLine="true"
+                        android:textColor="#F0F6FC"
+                        android:textColorHint="#6E7681"
+                        android:textSize="14sp" />
+
+                    <Button
+                        android:id="@+id/btnScan"
+                        android:layout_width="wrap_content"
+                        android:layout_height="42dp"
+                        android:background="@drawable/bg_pill"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Scan LAN"
+                        android:textAllCaps="false"
+                        android:textColor="#F0F6FC"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/discoveredContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/usbHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="USB Wired Mode: Plug in USB with USB Debugging enabled and run `./scripts/usb-connect.sh` on Linux, then tap START MIC for &lt;8ms latency."
+                android:textColor="#8B949E"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Main Mic Control Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <Button
+                android:id="@+id/btnMain"
+                android:layout_width="148dp"
+                android:layout_height="148dp"
+                android:background="@drawable/bg_circle_start"
+                android:text="START\nMIC"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnMute"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="14dp"
+                android:alpha="0.45"
+                android:background="@drawable/bg_pill"
+                android:enabled="false"
+                android:text="Mute Microphone"
+                android:textAllCaps="false"
+                android:textColor="#F0F6FC"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/meterBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="14dp"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/bg_meter" />
+        </LinearLayout>
+
+        <!-- Telemetry Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_card"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RTT" android:textColor="#8B949E" android:textSize="11sp" />
+                <TextView android:id="@+id/txtRtt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textColor="#F0F6FC" android:textSize="15sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PC Buffer" android:textColor="#8B949E" android:textSize="11sp" />
+                <TextView android:id="@+id/txtBuf" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textColor="#F0F6FC" android:textSize="15sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Linux Mic" android:textColor="#8B949E" android:textSize="11sp" />
+                <TextView android:id="@+id/txtPcState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Idle" android:textColor="#F0F6FC" android:textSize="15sp" android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Latency & Audio Controls Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Latency Target"
+                android:textColor="#8B949E"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTurbo"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill"
+                    android:text="Turbo 10ms"
+                    android:textAllCaps="false"
+                    android:textColor="#8B949E"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnBalanced"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_marginLeft="4dp"
+                    android:layout_marginRight="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill_active"
+                    android:text="Balanced 20ms"
+                    android:textAllCaps="false"
+                    android:textColor="#22C55E"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnStable"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_pill"
+                    android:text="Stable 40ms"
+                    android:textAllCaps="false"
+                    android:textColor="#8B949E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Mic Gain" android:textColor="#8B949E" android:textSize="13sp" />
+                <TextView android:id="@+id/txtGain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#F0F6FC" android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekGain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="230"
+                android:progress="80" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Noise Gate" android:textColor="#8B949E" android:textSize="13sp" />
+                <TextView android:id="@+id/txtGate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#F0F6FC" android:textStyle="bold" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekGate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="70"
+                android:progress="0" />
+
+            <Switch
+                android:id="@+id/swNoiseSuppress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:checked="true"
+                android:text="Hardware Noise Suppression"
+                android:textColor="#F0F6FC" />
+
+            <Switch
+                android:id="@+id/swRawMic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:checked="false"
+                android:text="Raw Studio Mic (Unprocessed, lowest capture delay)"
+                android:textColor="#F0F6FC" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

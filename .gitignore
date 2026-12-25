@@ -1,0 +1,26 @@
+# Compiled binaries & build artifacts
+/lowmic
+/lowmic-gui
+gui/*.o
+dist/
+
+# Downloaded third-party tools & SDKs (fetched via `make deps` / `make apk`)
+.android-sdk/
+.debug.keystore
+bin/
+gui/third_party/
+
+# Android Gradle & CLI build outputs
+android/build/
+android/build-cli/
+android/app/build/
+android/.gradle/
+android/local.properties
+*.iml
+.idea/
+
+# OS / editor / runtime noise
+.DS_Store
+*~
+*.swp
+imgui.ini

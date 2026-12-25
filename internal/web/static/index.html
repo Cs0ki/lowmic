@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>LowMic</title>
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --accent:#22c55e; --danger:#ef4444; --muted:#f59e0b; --text:#f0f6fc; --sub:#8b949e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); display:flex; justify-content:center; padding:18px; }
+    .wrap { width:100%; max-width:420px; display:flex; flex-direction:column; gap:14px; }
+    .card { background:var(--card); border:1px solid #30363d; border-radius:16px; padding:16px; }
+    h1 { margin:0; font-size:1.35rem; display:flex; align-items:center; justify-content:space-between; }
+    .badge { font-size:0.75rem; padding:4px 10px; border-radius:999px; background:#21262d; color:var(--sub); }
+    .badge.live { background:rgba(34,197,94,.18); color:var(--accent); }
+    .btn-main { width:148px; height:148px; border-radius:50%; border:none; margin:10px auto; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:1.1rem; font-weight:700; color:#fff; background:#238636; cursor:pointer; box-shadow:0 0 0 0 rgba(34,197,94,.4); transition:transform .12s, background .2s; }
+    .btn-main:active { transform:scale(.96); }
+    .btn-main.live { background:var(--danger); }
+    .btn-sub { width:100%; padding:11px; border-radius:12px; border:1px solid #30363d; background:#21262d; color:var(--text); font-weight:600; cursor:pointer; }
+    .btn-sub.muted { background:rgba(245,158,11,.2); border-color:var(--muted); color:var(--muted); }
+    .apk-btn { display:none; text-align:center; text-decoration:none; background:#1f6feb; color:#fff; padding:12px; border-radius:12px; font-weight:700; }
+    .meter-bg { height:10px; border-radius:99px; background:#21262d; overflow:hidden; margin-top:8px; }
+    .meter-fill { height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#eab308,#ef4444); transition:width .05s linear; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:8px 0; font-size:.9rem; color:var(--sub); }
+    .row strong { color:var(--text); }
+    input[type=range] { width:100%; accent-color:var(--accent); }
+    .presets { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px; }
+    .preset { padding:9px 6px; border-radius:10px; border:1px solid #30363d; background:#0d1117; color:var(--sub); font-weight:600; cursor:pointer; font-size:.82rem; }
+    .preset.active { border-color:var(--accent); color:var(--accent); background:rgba(34,197,94,.12); }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
+    .stat { background:#0d1117; border-radius:10px; padding:8px; }
+    .stat small { display:block; color:var(--sub); font-size:.72rem; }
+    .stat span { font-weight:700; font-size:.95rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>LowMic <span id="status" class="badge">Disconnected</span></h1>
+      <button id="toggleBtn" class="btn-main">START MIC</button>
+      <button id="muteBtn" class="btn-sub" disabled>Mute Microphone</button>
+      <div class="meter-bg"><div id="meter" class="meter-fill"></div></div>
+    </div>
+
+    <a id="apkLink" class="apk-btn" href="/lowmic.apk">Download Native Android App (.apk)</a>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><small>RTT</small><span id="rtt">--</span></div>
+        <div class="stat"><small>PC Buffer</small><span id="buf">--</span></div>
+        <div class="stat"><small>Rate</small><span id="rate">--</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span>Latency Mode</span><strong id="presetLabel">Balanced (20ms)</strong></div>
+      <div class="presets">
+        <button class="preset" data-preset="turbo">Turbo 10ms</button>
+        <button class="preset active" data-preset="balanced">Balanced 20ms</button>
+        <button class="preset" data-preset="stable">Stable 40ms</button>
+      </div>
+      <div class="row" style="margin-top:14px;"><span>Mic Gain</span><strong id="gainVal">100%</strong></div>
+      <input id="gainSlider" type="range" min="20" max="250" value="100" />
+      <div class="row"><span>Noise Gate</span><strong id="gateVal">Off</strong></div>
+      <input id="gateSlider" type="range" min="-90" max="-20" value="-90" />
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
