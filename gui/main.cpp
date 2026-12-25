@@ -172,18 +172,18 @@ int main(int argc, char **argv) {
         ring, "lowmic_virtual_mic", "LowMic Virtual Microphone",
         sample_rate, quantum, pw_err, sizeof(pw_err));
 
-    // UDP + USB-TCP + LAN Auto-Discovery Receiver
-    lowmic::NetReceiver receiver(ring, udp_port, tcp_port, disc_port);
-    std::string net_err;
-    bool net_ok = receiver.start(net_err);
-    std::string lan_ip = lowmic::NetReceiver::preferred_lan_ip();
+    {
+        // Scoped so NetReceiver, TtsEngine, and MpvPlayer destroy cleanly BEFORE ring is freed
+        lowmic::NetReceiver receiver(ring, udp_port, tcp_port, disc_port);
+        std::string net_err;
+        bool net_ok = receiver.start(net_err);
+        std::string lan_ip = lowmic::NetReceiver::preferred_lan_ip();
 
-    // DECtalk TTS Engine + mpv YouTube Player
-    lowmic::TtsEngine tts(ring, sample_rate);
-    lowmic::TtsOptions tts_opts{};
+        lowmic::TtsEngine tts(ring, sample_rate);
+        lowmic::TtsOptions tts_opts{};
 
-    lowmic::MpvPlayer mpv(ring, sample_rate);
-    lowmic::MpvOptions mpv_opts{};
+        lowmic::MpvPlayer mpv(ring, sample_rate);
+        lowmic::MpvOptions mpv_opts{};
 
     // GUI State
     int preset_idx = (target_ms <= 12) ? 0 : ((target_ms <= 25) ? 1 : 2);
@@ -562,6 +562,8 @@ int main(int argc, char **argv) {
     mpv.stop();
     tts.stop();
     receiver.stop();
+    } // end scoped engines
+
     if (pw) lowmic_pw_stop(pw);
     lowmic_ring_free(ring);
 

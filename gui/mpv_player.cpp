@@ -75,6 +75,12 @@ std::string executable_dir() {
     return (slash == std::string::npos) ? "." : p.substr(0, slash);
 }
 
+void unblock_fifo_reader(const std::string &fifo_path) {
+    if (fifo_path.empty()) return;
+    int wfd = open(fifo_path.c_str(), O_WRONLY | O_NONBLOCK);
+    if (wfd >= 0) close(wfd);
+}
+
 } // namespace
 
 MpvPlayer::MpvPlayer(lowmic_ring_t *ring, uint32_t sample_rate)
@@ -174,6 +180,15 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
     set_live_options(opts.send_to_mic, opts.monitor_local, opts.volume);
 
     std::string target = url_or_query;
+    // Trim leading/trailing whitespace
+    while (!target.empty() && (target.front() == ' ' || target.front() == '\t' || target.front() == '\r' || target.front() == '\n')) {
+        target.erase(target.begin());
+    }
+    while (!target.empty() && (target.back() == ' ' || target.back() == '\t' || target.back() == '\r' || target.back() == '\n')) {
+        target.pop_back();
+    }
+    if (target.empty()) return;
+
     // Allow plain YouTube search queries in addition to URLs and local file paths
     bool is_url = target.find("://") != std::string::npos || target.rfind("ytdl://", 0) == 0;
     bool is_path = (!target.empty() && (target[0] == '/' || target[0] == '.' || target[0] == '~'));
@@ -201,12 +216,19 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
         std::lock_guard<std::mutex> lk(mu_);
         st_ = MpvStatus{};
         st_.running = true;
-        st_.title = "Loading YouTube / mpv...";
+        st_.title = "Loading YouTube via mpv...";
     }
+
+    // Start FIFO reader BEFORE spawning mpv so the read end is already waiting
+    // when mpv opens the FIFO for writing.
+    audio_thread_ = std::thread(&MpvPlayer::audio_pump_loop, this);
 
     pid_t pid = fork();
     if (pid < 0) {
+        stop_req_.store(true);
         running_.store(false);
+        unblock_fifo_reader(fifo_path_);
+        if (audio_thread_.joinable()) audio_thread_.join();
         unlink(fifo_path_.c_str());
         std::lock_guard<std::mutex> lk(mu_);
         st_.running = false;
@@ -214,7 +236,6 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
         return;
     }
     if (pid == 0) {
-        // Child: launch mpv streaming raw 48kHz mono Float32 PCM to our FIFO
         int devnull = open("/dev/null", O_RDWR);
         if (devnull >= 0) {
             dup2(devnull, STDIN_FILENO);
@@ -235,15 +256,16 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
             "--audio-format=float",
             "--input-ipc-server=" + ipc_path_,
             "--ytdl=yes",
-            "--ytdl-format=bestvideo[height<=720]+bestaudio/best[height<=720]/best",
         };
         if (!ytdlp_path_.empty()) {
             args.push_back("--script-opts=ytdl_hook-ytdl_path=" + ytdlp_path_);
         }
         if (opts.show_video) {
+            args.push_back("--ytdl-format=bestvideo[height<=720]+bestaudio/best[height<=720]/best");
             args.push_back("--force-window=yes");
             args.push_back("--title=LowMic YouTube Player");
         } else {
+            args.push_back("--ytdl-format=bestaudio/best");
             args.push_back("--no-video");
         }
         args.push_back("--");
@@ -258,27 +280,21 @@ void MpvPlayer::play(const std::string &url_or_query, const MpvOptions &opts) {
     }
 
     mpv_pid_ = pid;
-    audio_thread_ = std::thread(&MpvPlayer::audio_pump_loop, this);
     ipc_thread_ = std::thread(&MpvPlayer::ipc_poll_loop, this);
 }
 
 void MpvPlayer::audio_pump_loop() {
-    // Open FIFO non-blocking first, waiting until mpv opens the write end or exits
-    int fd = -1;
-    while (!stop_req_.load()) {
-        fd = open(fifo_path_.c_str(), O_RDONLY | O_NONBLOCK);
-        if (fd >= 0) break;
-        usleep(10000);
-    }
-    if (fd < 0) {
+    // Blocking O_RDONLY open waits cleanly until mpv opens the write end of the FIFO
+    // (or until stop() / ipc_poll_loop() opens & closes O_WRONLY to unblock us).
+    int fd = open(fifo_path_.c_str(), O_RDONLY);
+    if (fd < 0 || stop_req_.load()) {
+        if (fd >= 0) close(fd);
         running_.store(false);
         return;
     }
 
-    // Switch back to blocking reads and tighten pipe buffer for tight A/V sync
-    int flags = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
 #ifdef F_SETPIPE_SZ
+    // Tighten pipe buffer to ~85ms at 48kHz float mono so mpv video & audio stay in sync
     fcntl(fd, F_SETPIPE_SZ, 16384);
 #endif
 
@@ -320,7 +336,6 @@ void MpvPlayer::audio_pump_loop() {
         // Real-time 1x pacing (keeps mpv video + audio synced and prevents runaway reads)
         auto now = clock::now();
         if (now > next_tick + std::chrono::milliseconds(150)) {
-            // Re-anchor after pause or buffering stall
             next_tick = now;
         }
         next_tick += chunk_dur;
@@ -335,8 +350,7 @@ void MpvPlayer::audio_pump_loop() {
         }
 
         if (monitor_local_.load() && sdl_dev_ != 0) {
-            // Keep SDL speaker queue tight (<120ms) so speakers stay synced with video/mic
-            if (SDL_GetQueuedAudioSize(sdl_dev_) < static_cast<Uint32>(sample_rate_ * sizeof(float) / 8)) {
+            if (SDL_GetQueuedAudioSize(sdl_dev_) < static_cast<Uint32>(sample_rate_ * sizeof(float) / 6)) {
                 for (size_t i = 0; i < frames; i++) {
                     mon[i] = std::clamp(buf[i] * vol, -0.95f, 0.95f);
                 }
@@ -359,16 +373,17 @@ void MpvPlayer::ipc_poll_loop() {
         std::this_thread::sleep_for(std::chrono::milliseconds(350));
         if (stop_req_.load() || !running_.load()) break;
 
-        // Check if mpv process exited unexpectedly
         if (mpv_pid_ > 0) {
             int status = 0;
             pid_t r = waitpid(mpv_pid_, &status, WNOHANG);
             if (r == mpv_pid_) {
                 mpv_pid_ = -1;
                 running_.store(false);
+                stop_req_.store(true);
+                unblock_fifo_reader(fifo_path_);
                 std::lock_guard<std::mutex> lk(mu_);
                 st_.running = false;
-                if (WIFEXITED(status) && WEXITSTATUS(status) != 0 && !stop_req_.load()) {
+                if (WIFEXITED(status) && WEXITSTATUS(status) != 0) {
                     st_.error = "mpv exited (check YouTube URL or internet connection)";
                 }
                 break;
@@ -400,7 +415,7 @@ std::string MpvPlayer::ipc_command(const std::string &json_cmd) {
 
     timeval tv{};
     tv.tv_sec = 0;
-    tv.tv_usec = 200000;
+    tv.tv_usec = 250000;
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
@@ -413,11 +428,27 @@ std::string MpvPlayer::ipc_command(const std::string &json_cmd) {
     }
     (void)send(s, json_cmd.data(), json_cmd.size(), MSG_NOSIGNAL);
 
-    char buf[1024]{};
-    ssize_t n = recv(s, buf, sizeof(buf) - 1, 0);
+    std::string acc;
+    char buf[1024];
+    for (int tries = 0; tries < 6; tries++) {
+        ssize_t n = recv(s, buf, sizeof(buf) - 1, 0);
+        if (n <= 0) break;
+        acc.append(buf, static_cast<size_t>(n));
+        // Look for a complete response line containing "error" (skipping unsolicited "event" lines)
+        size_t start = 0;
+        while (start < acc.size()) {
+            size_t nl = acc.find('\n', start);
+            if (nl == std::string::npos) break;
+            std::string line = acc.substr(start, nl - start);
+            if (line.find("\"error\"") != std::string::npos) {
+                close(s);
+                return line;
+            }
+            start = nl + 1;
+        }
+    }
     close(s);
-    if (n <= 0) return "";
-    return std::string(buf, static_cast<size_t>(n));
+    return acc;
 }
 
 void MpvPlayer::toggle_pause() {
@@ -437,8 +468,9 @@ void MpvPlayer::seek_relative(double seconds) {
 }
 
 void MpvPlayer::stop() {
+    bool had_session = running_.exchange(false) || mpv_pid_ > 0 || audio_thread_.joinable() || ipc_thread_.joinable();
     stop_req_.store(true);
-    running_.store(false);
+    if (!had_session) return;
 
     if (!ipc_path_.empty()) {
         ipc_command("{\"command\":[\"quit\"]}\n");
@@ -447,11 +479,7 @@ void MpvPlayer::stop() {
         kill(mpv_pid_, SIGTERM);
     }
 
-    // Unblock FIFO open/read if waiting
-    if (!fifo_path_.empty()) {
-        int wfd = open(fifo_path_.c_str(), O_WRONLY | O_NONBLOCK);
-        if (wfd >= 0) close(wfd);
-    }
+    unblock_fifo_reader(fifo_path_);
 
     if (audio_thread_.joinable()) audio_thread_.join();
     if (ipc_thread_.joinable()) ipc_thread_.join();
