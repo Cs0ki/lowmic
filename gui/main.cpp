@@ -192,6 +192,7 @@ int main(int argc, char **argv) {
     bool muted = false;
 
     char tts_input[512] = "";
+    bool refocus_tts = false;
     int backend_idx = 0; // Auto -> DECtalk
     std::deque<std::string> tts_history;
 
@@ -366,6 +367,10 @@ int main(int argc, char **argv) {
 
                 float tts_w = ImGui::GetContentRegionAvail().x;
                 ImGui::SetNextItemWidth(tts_w - 190.0f);
+                if (refocus_tts) {
+                    ImGui::SetKeyboardFocusHere();
+                    refocus_tts = false;
+                }
                 bool enter_pressed = ImGui::InputTextWithHint(
                     "##tts_text", "Type text or DECtalk singing commands (e.g. [hxeh<300,22>low<400,25>])...",
                     tts_input, sizeof(tts_input),
@@ -384,7 +389,7 @@ int main(int argc, char **argv) {
                 if ((enter_pressed || speak_clicked) && tts_input[0] != '\0') {
                     trigger_speak(tts_input);
                     tts_input[0] = '\0';
-                    if (enter_pressed) ImGui::SetKeyboardFocusHere(-3);
+                    if (enter_pressed) refocus_tts = true;
                 }
 
                 ImGui::TextDisabled("Quick phrases:");
